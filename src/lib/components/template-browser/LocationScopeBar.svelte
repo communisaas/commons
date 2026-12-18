@@ -14,7 +14,7 @@
 	import { searchLocations, type LocationHierarchy } from '$lib/core/location/location-search';
 	import {
 		resolveToGeoScope,
-		stateCodeToName,
+		resolveSubdivisionName,
 		countryCodeToName
 	} from '$lib/core/location/location-resolver';
 	import type { GeoScope } from '$lib/core/agents/types';
@@ -57,11 +57,12 @@
 	const breadcrumbState = $derived.by(() => {
 		if (!scope || scope.type !== 'subnational' || !scope.subdivision) return null;
 		// Prefer the preserved subdivision name (e.g. "Johor"); the code → name table
-		// only covers US/CA/AU, so outside those a bare code like "01" would show.
-		if (scope.subdivisionName) return scope.subdivisionName;
-		const stateCode = scope.subdivision.split('-')[1];
-		if (!stateCode) return null;
-		return stateCodeToName(stateCode, scope.country) || stateCode;
+		// only covers US/CA/AU. A code with no name is left out of the breadcrumb.
+		return resolveSubdivisionName(
+			scope.subdivision.split('-')[1],
+			scope.country,
+			scope.subdivisionName
+		);
 	});
 
 	const breadcrumbCity = $derived.by(() => {

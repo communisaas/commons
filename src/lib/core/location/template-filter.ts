@@ -21,6 +21,7 @@ import type {
 import type { ScopeMapping, ScopeLevel } from '$lib/utils/scope-mapper-international';
 import type { GeoScope } from '$lib/core/agents/types';
 import type { TemplateGroup, PrecisionLevel } from '$lib/types/template';
+import { resolveSubdivisionName } from './location-resolver';
 
 // ============================================================================
 // Template Filter
@@ -942,13 +943,28 @@ export function inferredLocationToGeoScope(location: InferredLocation): GeoScope
 	if (!location.country_code) return null;
 
 	if (location.state_code) {
-		return {
-			type: 'subnational',
-			country: location.country_code,
-			subdivision: `${location.country_code}-${location.state_code}`,
-			subdivisionName: location.state_name ?? undefined,
-			locality: location.city_name ?? undefined
-		};
+		// A subdivision is only usable if it can be named. The name comes from the
+		// inference itself, then from the signal that supplied the code (older cached
+		// inferences kept it only there), then from the code table. With none of
+		// those, fall back to the country rather than surface a bare ISO code.
+		const signalName = location.signals?.find(
+			(s) => s.state_code === location.state_code && s.metadata?.state_name
+		)?.metadata?.state_name as string | undefined;
+		const subdivisionName = resolveSubdivisionName(
+			location.state_code,
+			location.country_code,
+			location.state_name ?? signalName
+		);
+
+		if (subdivisionName) {
+			return {
+				type: 'subnational',
+				country: location.country_code,
+				subdivision: `${location.country_code}-${location.state_code}`,
+				subdivisionName,
+				locality: location.city_name ?? undefined
+			};
+		}
 	}
 
 	return {

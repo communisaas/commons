@@ -227,6 +227,24 @@ export function stateCodeToName(stateCode: string, countryCode: string): string 
 	}
 }
 
+/**
+ * Resolve the human-readable name of a subdivision, or null when there is none.
+ *
+ * A preserved name wins; the code table (US/CA/AU) is the fallback. A candidate
+ * with no letters in it ("27", "01") is an ISO 3166-2 code, not a name, and is
+ * rejected — callers drop to the country level instead of showing it.
+ */
+export function resolveSubdivisionName(
+	stateCode: string | null | undefined,
+	countryCode: string,
+	preservedName?: string | null
+): string | null {
+	const preserved = preservedName?.trim();
+	if (preserved && /\p{L}/u.test(preserved)) return preserved;
+	if (!stateCode) return null;
+	return stateCodeToName(stateCode, countryCode);
+}
+
 // ============================================================================
 // Location Resolution Functions
 // ============================================================================
@@ -327,12 +345,12 @@ export function displayGeoScope(scope: GeoScope): string {
 
 	if (scope.subdivision) {
 		// Prefer the preserved subdivision name; otherwise reverse the code
-		// ("US-CA" -> "CA" -> "California"), falling back to the bare code.
-		const stateCode = scope.subdivision.split('-')[1];
-		const stateName =
-			scope.subdivisionName ||
-			(stateCode ? stateCodeToName(stateCode, scope.country) : null) ||
-			stateCode;
+		// ("US-CA" -> "CA" -> "California"). An unnameable code is omitted.
+		const stateName = resolveSubdivisionName(
+			scope.subdivision.split('-')[1],
+			scope.country,
+			scope.subdivisionName
+		);
 		if (stateName) parts.push(stateName);
 	}
 
