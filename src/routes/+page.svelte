@@ -54,7 +54,7 @@
 		type GeographicScope
 	} from '$lib/core/location/template-filter';
 	import { getUserLocation } from '$lib/core/location/inference-engine';
-	import { getStateName } from '$lib/core/location/state-codes';
+	import { resolveSubdivisionName } from '$lib/core/location/location-resolver';
 	import type { TemplateWithJurisdictions } from '$lib/core/location/types';
 	import { scoreTemplate, sortTemplatesByScore } from '$lib/utils/template-scoring';
 	import { selectLandingSurface } from '$lib/core/topic/landing-surface';
@@ -169,12 +169,14 @@
 		// (e.g. "Johor") — the code → name table only covers US/CA/AU, so outside those
 		// a bare ISO 3166-2 code like "01" would otherwise leak through.
 		if (scope.locality) return scope.locality;
-		if (scope.subdivisionName) return scope.subdivisionName;
-		if (scope.subdivision) {
-			const code = scope.subdivision.split('-')[1] || scope.subdivision;
-			return getStateName(code);
-		}
-		return scope.displayName || countryName(scope.country);
+		const subdivisionName = resolveSubdivisionName(
+			scope.subdivision?.split('-')[1],
+			scope.country,
+			scope.subdivisionName
+		);
+		if (subdivisionName) return subdivisionName;
+		// No nameable subdivision: the country, never the bare code.
+		return countryName(scope.country);
 	}
 
 	function handleScopeChange(scope: GeoScope | null) {

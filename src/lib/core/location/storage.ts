@@ -490,6 +490,9 @@ export class LocationStorage {
 					country_code: location.country_code || null,
 					congressional_district: location.congressional_district,
 					state_code: location.state_code,
+					// The name travels with the code: a cache hit that returned the
+					// code alone would leave the display layer with only "27".
+					state_name: location.state_name ?? null,
 					city_name: location.city_name || null,
 					county_name: location.county_name || null,
 					county_fips: location.county_fips || null,

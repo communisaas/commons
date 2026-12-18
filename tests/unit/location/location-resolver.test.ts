@@ -75,14 +75,23 @@ describe('displayGeoScope', () => {
 		expect(displayGeoScope(scope)).toBe('Johor, Malaysia');
 	});
 
-	it('falls back to the bare subdivision code when no name is preserved', () => {
+	it('omits a subdivision it cannot name rather than showing the bare code', () => {
 		const scope: GeoScope = {
 			type: 'subnational',
 			country: 'MY',
 			subdivision: 'MY-01'
 		};
-		// Country still resolves via Intl; the unknown subdivision stays a code.
-		expect(displayGeoScope(scope)).toBe('01, Malaysia');
+		expect(displayGeoScope(scope)).toBe('Malaysia');
+	});
+
+	it('rejects a preserved "name" that is itself only a code', () => {
+		const scope: GeoScope = {
+			type: 'subnational',
+			country: 'JP',
+			subdivision: 'JP-27',
+			subdivisionName: '27'
+		};
+		expect(displayGeoScope(scope)).toBe('Japan');
 	});
 
 	it('still reverses US subdivision codes via the static table', () => {
@@ -129,11 +138,55 @@ describe('inferredLocationToGeoScope — Forest City regression', () => {
 		}
 	});
 
-	it('omits subdivisionName when the inference has no region name', () => {
+	it('falls back to the country when the region cannot be named', () => {
 		const inferred: InferredLocation = {
-			country_code: 'MY',
+			country_code: 'JP',
 			congressional_district: null,
-			state_code: '01',
+			state_code: '27',
+			confidence: 0.3,
+			signals: [],
+			inferred_at: new Date().toISOString()
+		};
+
+		expect(inferredLocationToGeoScope(inferred)).toEqual({ type: 'nationwide', country: 'JP' });
+	});
+
+	it('recovers the region name from the signal when the inference lost it', () => {
+		// Shape of an inference cached before the name was persisted alongside the code.
+		const inferred: InferredLocation = {
+			country_code: 'JP',
+			congressional_district: null,
+			state_code: '27',
+			confidence: 0.3,
+			signals: [
+				{
+					signal_type: 'ip',
+					confidence: 0.3,
+					country_code: 'JP',
+					state_code: '27',
+					source: 'ip.geolocation',
+					timestamp: new Date().toISOString(),
+					metadata: { state_name: 'Osaka' }
+				}
+			],
+			inferred_at: new Date().toISOString()
+		};
+
+		const scope = inferredLocationToGeoScope(inferred);
+
+		expect(scope?.type).toBe('subnational');
+		if (scope && scope.type === 'subnational') {
+			expect(scope.subdivisionName).toBe('Osaka');
+			expect(displayGeoScope(scope)).toBe('Osaka, Japan');
+		}
+	});
+
+	it('names a US territory from the code table when no name is carried', () => {
+		const inferred: InferredLocation = {
+			country_code: 'US',
+			congressional_district: null,
+			state_code: 'PR',
+			state_name: null,
 			confidence: 0.3,
 			signals: [],
 			inferred_at: new Date().toISOString()
@@ -141,8 +194,9 @@ describe('inferredLocationToGeoScope — Forest City regression', () => {
 
 		const scope = inferredLocationToGeoScope(inferred);
 
+		expect(scope?.type).toBe('subnational');
 		if (scope && scope.type === 'subnational') {
-			expect(scope.subdivisionName).toBeUndefined();
+			expect(scope.subdivisionName).toBe('Puerto Rico');
 		}
 	});
 });
