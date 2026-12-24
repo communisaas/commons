@@ -55,6 +55,7 @@ import type * as ground from "../ground.js";
 import type * as http from "../http.js";
 import type * as intelligence from "../intelligence.js";
 import type * as invites from "../invites.js";
+import type * as issueShapes from "../issueShapes.js";
 import type * as legislation from "../legislation.js";
 import type * as lib_accountabilityReadModel from "../lib/accountabilityReadModel.js";
 import type * as lib_accountabilityReadModelDb from "../lib/accountabilityReadModelDb.js";
@@ -74,6 +75,7 @@ import type * as lib_donationConfirmationSummary from "../lib/donationConfirmati
 import type * as lib_emailAbWinnerCandidate from "../lib/emailAbWinnerCandidate.js";
 import type * as lib_emailInputBudget from "../lib/emailInputBudget.js";
 import type * as lib_emailMergeFields from "../lib/emailMergeFields.js";
+import type * as lib_issueShape from "../lib/issueShape.js";
 import type * as lib_matterAuthority from "../lib/matterAuthority.js";
 import type * as lib_messagePlaceholders from "../lib/messagePlaceholders.js";
 import type * as lib_orgConfigurationLimits from "../lib/orgConfigurationLimits.js";
@@ -191,6 +193,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   intelligence: typeof intelligence;
   invites: typeof invites;
+  issueShapes: typeof issueShapes;
   legislation: typeof legislation;
   "lib/accountabilityReadModel": typeof lib_accountabilityReadModel;
   "lib/accountabilityReadModelDb": typeof lib_accountabilityReadModelDb;
@@ -210,6 +213,7 @@ declare const fullApi: ApiFromModules<{
   "lib/emailAbWinnerCandidate": typeof lib_emailAbWinnerCandidate;
   "lib/emailInputBudget": typeof lib_emailInputBudget;
   "lib/emailMergeFields": typeof lib_emailMergeFields;
+  "lib/issueShape": typeof lib_issueShape;
   "lib/matterAuthority": typeof lib_matterAuthority;
   "lib/messagePlaceholders": typeof lib_messagePlaceholders;
   "lib/orgConfigurationLimits": typeof lib_orgConfigurationLimits;

@@ -19,7 +19,12 @@ import {
 	type ApiError
 } from '$lib/types/errors';
 import type { UnknownRecord } from '$lib/types/any-replacements';
-import { buildTemplateModerationContent, moderateTemplate } from '$lib/core/server/moderation';
+import {
+	buildTemplateModerationContent,
+	classifySafety,
+	moderateTemplate
+} from '$lib/core/server/moderation';
+import { issueShapeReviewText, shapeIssue } from '$lib/core/agents/agents/issue-shaper';
 import { generateBatchEmbeddings } from '$lib/core/search/gemini-embeddings';
 import { projectToHue } from '$lib/utils/domain-hue-projection';
 import { createHash } from 'crypto';
@@ -1044,6 +1049,45 @@ export const POST: RequestHandler = async (event) => {
 						console.error('[deferred] Background work failed:', err);
 					});
 				}
+			}
+
+			// What later senders write from: the ask, the evidence and the
+			// questions. Generated from the letter that just passed moderation, under
+			// the same authoring reservation. An issue without one keeps the letter
+			// flow, so every failure here is silent to the author.
+			if (isPublic && FEATURES.ISSUE_SENDS) {
+				const shapeWork = (async () => {
+					try {
+						const { shape } = await shapeIssue({
+							title: newTemplate.title,
+							description: newTemplate.description || '',
+							messageBody: newTemplate.messageBody,
+							sources: (validData.sources || []).map((source) => ({
+								num: source.num,
+								title: source.title,
+								url: source.url
+							}))
+						});
+						if (!shape) return;
+						const safety = await classifySafety(issueShapeReviewText(shape));
+						if (!safety.safe) {
+							console.warn(`[deferred] Issue shape for template ${templateId} failed review`);
+							return;
+						}
+						await serverMutation(api.issueShapes.upsertForTemplate, {
+							_secret: getInternalSecret(),
+							templateId: templateId as Id<'templates'>,
+							expectedUserId: user.id as Id<'users'>,
+							shape
+						});
+					} catch (shapeError) {
+						console.error(
+							'[deferred] Issue shape generation failed:',
+							shapeError instanceof Error ? shapeError.message : shapeError
+						);
+					}
+				})();
+				if (platform?.context?.waitUntil) platform.context.waitUntil(shapeWork);
 			}
 
 			const response: StructuredApiResponse = {

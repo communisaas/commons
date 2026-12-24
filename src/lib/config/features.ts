@@ -56,6 +56,14 @@ export const FEATURES = {
 	/** Stance registration (support/oppose), inline proof footer, verified positions */
 	STANCE_POSITIONS: true,
 
+	/**
+	 * Issue-rooted sends: each sender answers the issue's questions and gets their
+	 * own draft to edit, instead of sending the author's letter. Requires the
+	 * `issueShapes` Convex functions and the `send-compose` provider budget to be
+	 * deployed alongside the frontend.
+	 */
+	ISSUE_SENDS: false,
+
 	/** Wallet connect, balance display, on-chain identity */
 	WALLET: true,
 

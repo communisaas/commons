@@ -34,6 +34,7 @@ describe('paid provider budget policy', () => {
 			'message-generation',
 			'moderation-check',
 			'moderation-personalization',
+			'send-compose',
 			'subject-line',
 			'template-authoring'
 		]);

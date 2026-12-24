@@ -91,6 +91,26 @@ export const GEMINI_STAGE_ENVELOPES = Object.freeze({
 		maxAttempts: 2,
 		timeoutMs: 30_000,
 		maxThinkingTokens: 512
+	},
+	'issue-shape': {
+		// Runs once when a template is published, inside the authoring
+		// reservation. Input is the moderated letter and its source list.
+		operation: 'template-authoring',
+		maxPromptBytes: 32 * 1024,
+		maxOutputTokens: 4_096,
+		maxAttempts: 1,
+		timeoutMs: 25_000,
+		maxThinkingTokens: 512
+	},
+	'send-compose': {
+		// Runs once per sender draft. The prompt is the issue brief plus the
+		// sender's answers; there is no research, no tool use and no retry.
+		operation: 'send-compose',
+		maxPromptBytes: 12 * 1024,
+		maxOutputTokens: 1_536,
+		maxAttempts: 1,
+		timeoutMs: 30_000,
+		maxThinkingTokens: 256
 	}
 } as const);
 
@@ -300,12 +320,23 @@ export const PROVIDER_OPERATION_CALL_BUNDLES = Object.freeze({
 	embeddings: bundle({ gemini: 1 }),
 	'moderation-personalization': bundle({ groq: 2 }),
 	'moderation-check': bundle({ groq: 2 }),
-	'template-authoring': bundle({ gemini: 1, groq: 2 }),
+	// Embeddings plus the issue shape; template moderation plus the shape's
+	// own safety classification.
+	'template-authoring': bundle({
+		gemini: 1 + GEMINI_STAGE_ENVELOPES['issue-shape'].maxAttempts,
+		groq: 3
+	}),
 	'delegation-policy': bundle({
 		gemini: GEMINI_STAGE_ENVELOPES['delegation-policy'].maxAttempts
 	}),
 	// One rejected batch plus at most one isolated call for each of 20 rows.
-	'embedding-backfill': bundle({ gemini: 21 })
+	'embedding-backfill': bundle({ gemini: 21 }),
+	// The sender's typed words are checked (prompt guard + safety) before the
+	// one drafting call.
+	'send-compose': bundle({
+		gemini: GEMINI_STAGE_ENVELOPES['send-compose'].maxAttempts,
+		groq: 2
+	})
 } as const);
 
 export const PROVIDER_OPERATION_CALL_ENVELOPES = Object.freeze(

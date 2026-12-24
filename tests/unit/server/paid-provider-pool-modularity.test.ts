@@ -143,7 +143,12 @@ describe('the ceiling is bounded by funded provider credit, not by taste', () =>
 				policy.caps.publicMonthlyUnits
 			);
 		}
-		for (const operation of ['moderation-personalization', 'moderation-check', 'delegation-policy']) {
+		for (const operation of [
+			'moderation-personalization',
+			'moderation-check',
+			'delegation-policy',
+			'send-compose'
+		]) {
 			expect(paidProviderBudgetPolicyFor(operation, 'authenticated')?.publicMonthlyTracksPool).toBe(
 				false
 			);

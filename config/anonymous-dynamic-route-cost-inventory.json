@@ -12,6 +12,8 @@
 		"/api/moderation/personalization",
 		"/api/auth/passkey/authenticate",
 		"/api/templates",
+		"/api/templates/issue/compose-send",
+		"/api/templates/issue/send-shape",
 		"/s/example",
 		"/template-modal/example",
 		"/s/example/og-image",

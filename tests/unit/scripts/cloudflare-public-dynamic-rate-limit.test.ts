@@ -50,7 +50,7 @@ describe('Cloudflare public dynamic Free-plan cost shield', () => {
 		expect(validatePublicDynamicRateLimitPolicy(policy)).toBe(policy);
 		expect(validateAnonymousDynamicRouteInventoryCoverage(inventory, policy)).toEqual({
 			methodScope: 'all',
-			protectedExamples: 42,
+			protectedExamples: 44,
 			bypassExamples: 2
 		});
 		expect(validateExecutableDynamicRouteFamilyCoverage(inventory, policy)).toEqual({

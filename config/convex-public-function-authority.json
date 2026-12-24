@@ -14,7 +14,7 @@
 		"explicitly-io-free": 0,
 		"pre-io-tombstone": 26,
 		"server-hmac": 5,
-		"server-secret": 195
+		"server-secret": 199
 	},
 	"browserDirectAuthenticatedResiduals": [
 		{
@@ -1150,6 +1150,38 @@
 			"kind": "mutation",
 			"authority": "authenticated-role",
 			"guard": "call:requireAuth"
+		},
+		{
+			"runtimeName": "issueShapes:getPublishedBySlug",
+			"source": "convex/issueShapes.ts",
+			"exportName": "getPublishedBySlug",
+			"kind": "query",
+			"authority": "server-secret",
+			"guard": "requireInternalSecret:first-statement"
+		},
+		{
+			"runtimeName": "issueShapes:getTallies",
+			"source": "convex/issueShapes.ts",
+			"exportName": "getTallies",
+			"kind": "query",
+			"authority": "server-secret",
+			"guard": "requireInternalSecret:first-statement"
+		},
+		{
+			"runtimeName": "issueShapes:recordSendShape",
+			"source": "convex/issueShapes.ts",
+			"exportName": "recordSendShape",
+			"kind": "mutation",
+			"authority": "server-secret",
+			"guard": "requireInternalSecret:first-statement"
+		},
+		{
+			"runtimeName": "issueShapes:upsertForTemplate",
+			"source": "convex/issueShapes.ts",
+			"exportName": "upsertForTemplate",
+			"kind": "mutation",
+			"authority": "server-secret",
+			"guard": "requireInternalSecret:first-statement"
 		},
 		{
 			"runtimeName": "legislation:browseBills",

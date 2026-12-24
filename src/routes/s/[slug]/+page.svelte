@@ -3,6 +3,8 @@
 	import { onMount as _onMount, tick } from 'svelte';
 	import { Users, Eye } from '@lucide/svelte';
 	import TemplatePreview from '$lib/components/template-browser/TemplatePreview.svelte';
+	import IssueSendFlow from '$lib/components/issue/IssueSendFlow.svelte';
+	import type { SendSelection } from '$convex/lib/issueShape';
 	import Badge from '$lib/components/ui/Badge.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import VerificationBadge from '$lib/components/ui/VerificationBadge.svelte';
@@ -75,6 +77,18 @@
 
 	// ActionBar state
 	let personalConnectionValue = $state('');
+
+	// Issue-rooted sends: the sender's own draft replaces the author's letter as
+	// the body. `issueSelection` is what produced the draft, as ids.
+	const issueFlow = $derived(FEATURES.ISSUE_SENDS && !!data.issue && !!data.user);
+	let issueDraft = $state('');
+	let issueSelection = $state<SendSelection | null>(null);
+	const ISSUE_DRAFT_REQUIRED_REASON =
+		'Answer the questions above and write your draft first. Nothing was sent.';
+	/** The text this sender is about to send: their draft, or their added words. */
+	function senderText(): string {
+		return issueFlow ? issueDraft : personalConnectionValue;
+	}
 	let actionProgress = $state(spring(0));
 
 	// Template modal reference
@@ -551,6 +565,16 @@
 				keepalive: true
 			}).catch(() => {});
 		}
+		// What the sender chose, as ids, on the same explicit confirm. Their words
+		// stay in their mail client.
+		if (issueFlow && issueSelection) {
+			fetch('/api/templates/issue/send-shape', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ templateId: template.id, selection: issueSelection }),
+				keepalive: true
+			}).catch(() => {});
+		}
 	}
 
 	// Close/dismiss without a confirmed send → revert the still-in-flight cards
@@ -636,7 +660,7 @@
 		if (sendConfirmation) return;
 		// One read of the mutable field per send, taken at entry. The bytes that get
 		// moderated and the bytes that get assembled are then the same read.
-		const submittedText = personalConnectionValue;
+		const submittedText = senderText();
 		if (member.deliveryRoute === 'cwc') {
 			// Congressional officials: route through existing CWC modal infrastructure
 			// TemplateModal handles tier-based routing (mailto for T1-2, ZKP for T3+)
@@ -645,6 +669,10 @@
 			// Moderation and the bounded suppression lookup are independent. Start
 			// both together; neither result is erased if the other finishes first.
 			if (sendModerating) return;
+			if (issueFlow && !submittedText.trim()) {
+				sendBlocked = ISSUE_DRAFT_REQUIRED_REASON;
+				return;
+			}
 			sendModerating = true;
 			const [moderation, suppression] = await Promise.all([
 				moderatePersonalConnection(submittedText, template.slug, [member.email]),
@@ -657,7 +685,7 @@
 			}
 			// Before anything is marked in flight, counted, or handed to the OS: the
 			// reviewed bytes must still be the bytes on screen.
-			if (!isCurrent(moderation.reviewed, personalConnectionValue)) {
+			if (!isCurrent(moderation.reviewed, senderText())) {
 				sendBlocked = SENDER_TEXT_CHANGED_REASON;
 				return;
 			}
@@ -682,10 +710,13 @@
 			// The resolver places the sender's words at the author's placeholder — this
 			// lane names the text and nothing more. The bytes come from the verdict,
 			// so what is composed is exactly what moderation saw.
-			const resolved = resolveTemplate(template, data.user ?? null, {
-				personalConnection: moderation.reviewed.text
-			});
-			const resolvedBody = resolved.body.replace(/\[District\]/g, districtName);
+			// In the issue flow the reviewed draft IS the body; the author's letter is
+			// not sent.
+			const resolvedBody = issueFlow
+				? moderation.reviewed.text.trim()
+				: resolveTemplate(template, data.user ?? null, {
+						personalConnection: moderation.reviewed.text
+					}).body.replace(/\[District\]/g, districtName);
 
 			const assembly = assembleMailto({
 				recipients: [member.email],
@@ -733,9 +764,13 @@
 		sendBlocked = null;
 		// One read of the mutable field per send, taken at entry. The bytes that get
 		// moderated and the bytes that get assembled are then the same read.
-		const submittedText = personalConnectionValue;
+		const submittedText = senderText();
 		if (sendConfirmation) return; // resolve the pending send peak first
 		if (batchRegistrationState === 'registering') return;
+		if (issueFlow && !submittedText.trim()) {
+			sendBlocked = ISSUE_DRAFT_REQUIRED_REASON;
+			return;
+		}
 		// The in-flight marker is claimed BEFORE the moderation round trip: a second
 		// click during the await would otherwise moderate twice and send twice.
 		batchRegistrationState = 'registering';
@@ -798,7 +833,7 @@
 		}
 		// Same guard as the single lane, and it must release the in-flight marker
 		// this function claimed at entry — every other refusal here does.
-		if (!isCurrent(moderation.reviewed, personalConnectionValue)) {
+		if (!isCurrent(moderation.reviewed, senderText())) {
 			sendBlocked = SENDER_TEXT_CHANGED_REASON;
 			batchRegistrationState = 'idle';
 			return;
@@ -824,10 +859,13 @@
 				}).block ?? undefined;
 
 			// The reviewed bytes, never a re-read of the live field.
-			const resolved = resolveTemplate(template, data.user ?? null, {
-				personalConnection: moderation.reviewed.text
-			});
-			const resolvedBody = resolved.body.replace(/\[District\]/g, districtName).trim();
+			const resolvedBody = issueFlow
+				? moderation.reviewed.text.trim()
+				: resolveTemplate(template, data.user ?? null, {
+						personalConnection: moderation.reviewed.text
+					})
+						.body.replace(/\[District\]/g, districtName)
+						.trim();
 
 			const assembly = assembleMailto({
 				recipients: emailMembers.map((m) => m.email!),
@@ -1260,53 +1298,70 @@
 					</div>
 				{/if}
 
-				<TemplatePreview
-					{template}
-					context="page"
-					user={data.user
-						? {
-								id: data.user.id,
-								name: data.user.name,
-								trust_tier: data.user.trust_tier,
-								district_code: data.userDistrictCode ?? undefined,
-								verification_method: data.user.verification_method,
-								credentialHash: data.user.credentialHash
-							}
-						: null}
-					showEmailModal={false}
-					{debateResolution}
-					bind:personalConnectionValue
-					onEmailModalClose={() => {
-						/* Intentionally empty - modal close handled elsewhere */
-					}}
-					onScroll={() => {
-						/* Intentionally empty - scroll handling not needed */
-					}}
-					expandToContent={true}
-					onOpenModal={() => void openTemplateModal(data.user)}
-					onSendMessage={async () => {
-						// Scroll to Power Landscape — no batch mailto
-						await tick();
-						document
-							.getElementById('power-landscape')
-							?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-					}}
-					onVerifyAddress={FEATURES.ADDRESS_SPECIFICITY === 'district'
-						? handleFindYourReps
-						: undefined}
-					onVerifyIdentity={data.user
-						? () => {
-								modalActions.openModal('identity-verification-modal', 'identity-verification', {
-									userId: data.user!.id,
-									userEmail: decryptedUser.email ?? undefined,
-									templateSlug: template.slug,
-									onComplete: async () => {
-										await invalidateAll();
-									}
-								});
-							}
-						: undefined}
-				/>
+				{#if issueFlow && data.issue}
+					<IssueSendFlow
+						shape={data.issue.shape}
+						sources={data.issue.sources}
+						slug={template.slug}
+						tallies={data.issueTallies}
+						senderName={data.user?.name ?? ''}
+						bind:draft={issueDraft}
+						bind:selection={issueSelection}
+						onReady={() => {
+							document
+								.getElementById('power-landscape')
+								?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+						}}
+					/>
+				{:else}
+					<TemplatePreview
+						{template}
+						context="page"
+						user={data.user
+							? {
+									id: data.user.id,
+									name: data.user.name,
+									trust_tier: data.user.trust_tier,
+									district_code: data.userDistrictCode ?? undefined,
+									verification_method: data.user.verification_method,
+									credentialHash: data.user.credentialHash
+								}
+							: null}
+						showEmailModal={false}
+						{debateResolution}
+						bind:personalConnectionValue
+						onEmailModalClose={() => {
+							/* Intentionally empty - modal close handled elsewhere */
+						}}
+						onScroll={() => {
+							/* Intentionally empty - scroll handling not needed */
+						}}
+						expandToContent={true}
+						onOpenModal={() => void openTemplateModal(data.user)}
+						onSendMessage={async () => {
+							// Scroll to Power Landscape — no batch mailto
+							await tick();
+							document
+								.getElementById('power-landscape')
+								?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+						}}
+						onVerifyAddress={FEATURES.ADDRESS_SPECIFICITY === 'district'
+							? handleFindYourReps
+							: undefined}
+						onVerifyIdentity={data.user
+							? () => {
+									modalActions.openModal('identity-verification-modal', 'identity-verification', {
+										userId: data.user!.id,
+										userEmail: decryptedUser.email ?? undefined,
+										templateSlug: template.slug,
+										onComplete: async () => {
+											await invalidateAll();
+										}
+									});
+								}
+							: undefined}
+					/>
+				{/if}
 			</div>
 		</div>
 

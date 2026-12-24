@@ -13,6 +13,8 @@ import type { Id } from '$convex/_generated/dataModel';
 import { getInternalSecret } from '$lib/server/internal/secret-auth';
 import { computePseudonymousId } from '$lib/core/privacy/pseudonymous-id';
 import { absent, blocked, present, type Fact } from '$lib/core/fact';
+import { FEATURES } from '$lib/config/features';
+import type { PublicIssueShape } from '$convex/lib/issueShape';
 
 type DebateArgumentRow = {
 	_id: string;
@@ -376,6 +378,32 @@ export const load: PageServerLoad = async ({ locals, parent, url, platform }) =>
 		? parseRecipientConfig(parentData.template.recipient_config)
 		: {};
 
+	// Issue-rooted send flow. Signed-in viewers only: a guest keeps the letter
+	// flow, so an anonymous page view costs no additional query. An issue with no
+	// shape, or any failure here, also falls back to the letter flow.
+	const [issue, issueTallies] =
+		FEATURES.ISSUE_SENDS && userId && templateId && templateSlug
+			? await Promise.all([
+					serverQuery(api.issueShapes.getPublishedBySlug, {
+						_secret: getInternalSecret(),
+						slug: templateSlug
+					})
+						.then((result) =>
+							result
+								? {
+										shape: result.shape as PublicIssueShape,
+										sources: result.sources
+									}
+								: null
+						)
+						.catch(() => null),
+					serverQuery(api.issueShapes.getTallies, {
+						_secret: getInternalSecret(),
+						templateId: templateId as Id<'templates'>
+					}).catch(() => null)
+				])
+			: [null, null];
+
 	return {
 		user: locals.user
 			? {
@@ -410,6 +438,9 @@ export const load: PageServerLoad = async ({ locals, parent, url, platform }) =>
 		// are all that the guarded Convex query returns — no author id/district.
 		viewerIsAuthor,
 		viewerIsConstituent,
-		baseRateRelation
+		baseRateRelation,
+		// Present only when this issue takes shaped messages from this viewer.
+		issue,
+		issueTallies: issue ? issueTallies : null
 	};
 };

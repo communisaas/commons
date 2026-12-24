@@ -469,6 +469,22 @@
 			"kind": "action",
 			"class": "maximum"
 		},
+		"issueShapes:getPublishedBySlug": {
+			"kind": "query",
+			"class": "point"
+		},
+		"issueShapes:getTallies": {
+			"kind": "query",
+			"class": "collection"
+		},
+		"issueShapes:recordSendShape": {
+			"kind": "mutation",
+			"class": "mutation"
+		},
+		"issueShapes:upsertForTemplate": {
+			"kind": "mutation",
+			"class": "mutation"
+		},
 		"legislation:browseBills": {
 			"kind": "query",
 			"class": "collection"

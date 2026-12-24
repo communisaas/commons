@@ -86,8 +86,8 @@
 		},
 		"template-authoring": {
 			"weightUnits": 5,
-			"maxProviderCallsPerReservation": 3,
-			"providerCallBundle": { "gemini": 1, "groq": 2 },
+			"maxProviderCallsPerReservation": 5,
+			"providerCallBundle": { "gemini": 2, "groq": 3 },
 			"publicDailyUnits": 100,
 			"publicMonthlyUnits": 1500,
 			"hourlyReservations": { "authenticated": 3, "verified": 5, "operator": 5 }
@@ -107,6 +107,14 @@
 			"publicDailyUnits": 100,
 			"publicMonthlyUnits": 1500,
 			"hourlyReservations": { "authenticated": 1, "verified": 1, "operator": 1 }
+		},
+		"send-compose": {
+			"weightUnits": 3,
+			"maxProviderCallsPerReservation": 3,
+			"providerCallBundle": { "gemini": 1, "groq": 2 },
+			"publicDailyUnits": 150,
+			"publicMonthlyUnits": 1500,
+			"hourlyReservations": { "authenticated": 6, "verified": 10, "operator": 10 }
 		}
 	},
 	"paidOrgCapacity": {

@@ -1809,6 +1809,38 @@ export default defineSchema({
 		.index('by_templateId', ['templateId'])
 		.index('by_templateId_identityCommitment', ['templateId', 'identityCommitment']),
 
+	// ===========================================================================
+	// ISSUE SHAPES — what a sender writes from, and what they chose
+	// ===========================================================================
+
+	// One row per template that has a shape. Kept beside `templates` rather than
+	// on it so the published detail projection, its decoder and its cached page
+	// artifact are untouched: an issue with no row here is served exactly as
+	// before. `shape` is validated by `normalizeIssueShape` on every write and
+	// every read (convex/lib/issueShape.ts).
+	issueShapes: defineTable({
+		templateId: v.id('templates'),
+		shapeVersion: v.number(),
+		shape: v.any(),
+		updatedAt: v.number()
+	}).index('by_templateId', ['templateId']),
+
+	// One row per sender per issue: the ids of what they chose. No text a sender
+	// typed is stored here or anywhere else. Keyed on the same pseudonymous id as
+	// `positionDeliveries`, so a row cannot be joined back to a user document.
+	sendShapes: defineTable({
+		templateId: v.id('templates'),
+		pseudonymousId: v.string(),
+		shapeVersion: v.number(),
+		optionIds: v.array(v.string()),
+		otherQuestionIds: v.array(v.string()),
+		stance: v.union(v.literal('support'), v.literal('conditional'), v.literal('oppose')),
+		conditionId: v.optional(v.string()),
+		updatedAt: v.number()
+	})
+		.index('by_templateId', ['templateId'])
+		.index('by_templateId_pseudonymousId', ['templateId', 'pseudonymousId']),
+
 	positionDeliveries: defineTable({
 		// Primary civic event keys — a delivery is a first-class action, independent
 		// of stance declaration. Keyed on pseudonymousId per voter-protocol G-07
