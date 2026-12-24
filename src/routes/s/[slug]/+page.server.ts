@@ -378,11 +378,12 @@ export const load: PageServerLoad = async ({ locals, parent, url, platform }) =>
 		? parseRecipientConfig(parentData.template.recipient_config)
 		: {};
 
-	// Issue-rooted send flow. Signed-in viewers only: a guest keeps the letter
-	// flow, so an anonymous page view costs no additional query. An issue with no
-	// shape, or any failure here, also falls back to the letter flow.
+	// Issue-rooted send flow. Every viewer of an issue with questions gets it,
+	// signed in or not: nobody is handed the author's letter to send. The
+	// questions are public. Tallies are read for signed-in viewers only, so an
+	// anonymous page view costs one extra query, not two.
 	const [issue, issueTallies] =
-		FEATURES.ISSUE_SENDS && userId && templateId && templateSlug
+		FEATURES.ISSUE_SENDS && templateId && templateSlug
 			? await Promise.all([
 					serverQuery(api.issueShapes.getPublishedBySlug, {
 						_secret: getInternalSecret(),
@@ -397,10 +398,12 @@ export const load: PageServerLoad = async ({ locals, parent, url, platform }) =>
 								: null
 						)
 						.catch(() => null),
-					serverQuery(api.issueShapes.getTallies, {
-						_secret: getInternalSecret(),
-						templateId: templateId as Id<'templates'>
-					}).catch(() => null)
+					userId
+						? serverQuery(api.issueShapes.getTallies, {
+								_secret: getInternalSecret(),
+								templateId: templateId as Id<'templates'>
+							}).catch(() => null)
+						: Promise.resolve(null)
 				])
 			: [null, null];
 

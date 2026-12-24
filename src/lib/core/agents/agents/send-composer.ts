@@ -33,6 +33,8 @@ export type SendComposerInput = {
 	conditionText: string | null;
 	/** The sender's own words. Carried into the draft unchanged. */
 	ownWords: string;
+	/** Where the issue lives. Every letter ends with it. */
+	issueUrl?: string;
 	signal?: AbortSignal;
 };
 
@@ -145,22 +147,25 @@ function sourceLines(input: SendComposerInput, evidenceUsed: unknown): string[] 
 
 /**
  * Assemble the draft the sender sees: the model's text, the sender's own words
- * if the model dropped or altered them, then links for the evidence it used.
- * Sources are left off before the text is cut short.
+ * if the model dropped or altered them, links for the evidence it used, and a
+ * link back to the issue the letter answers. Sources are left off before the
+ * text is cut short; the issue link is always kept.
  */
 export function assembleSendDraft(
-	input: Pick<SendComposerInput, 'shape' | 'sources' | 'ownWords'>,
+	input: Pick<SendComposerInput, 'shape' | 'sources' | 'ownWords' | 'issueUrl'>,
 	body: string,
 	evidenceUsed: unknown
 ): string | null {
 	let draft = body.replace(/\r\n?/g, '\n').trim();
 	if (!draft) return null;
+	const issueLink = input.issueUrl ? `\n\nThe issue: ${input.issueUrl}` : '';
+	const limit = SEND_TEXT_LIMITS.draftChars - issueLink.length;
 	const ownWords = input.ownWords.trim();
 	if (ownWords && !draft.includes(ownWords)) draft = `${draft}\n\n${ownWords}`;
-	if (draft.length > SEND_TEXT_LIMITS.draftChars) {
+	if (draft.length > limit) {
 		// Cut the model's text, never the sender's.
 		const kept = ownWords && draft.endsWith(ownWords) ? `\n\n${ownWords}` : '';
-		const room = SEND_TEXT_LIMITS.draftChars - kept.length;
+		const room = limit - kept.length;
 		draft = `${draft
 			.slice(0, draft.length - kept.length)
 			.slice(0, room)
@@ -170,10 +175,10 @@ export function assembleSendDraft(
 	let withSources = draft;
 	for (const [index, line] of sources.entries()) {
 		const next = `${withSources}${index === 0 ? '\n\nSources:\n' : '\n'}${line}`;
-		if (next.length > SEND_TEXT_LIMITS.draftChars) break;
+		if (next.length > limit) break;
 		withSources = next;
 	}
-	return withSources;
+	return `${withSources}${issueLink}`;
 }
 
 export async function composeSend(input: SendComposerInput): Promise<SendComposerResult> {

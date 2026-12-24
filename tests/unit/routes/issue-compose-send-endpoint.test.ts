@@ -78,6 +78,7 @@ function event(body: unknown, session: { userId: string } | null = { userId: 'us
 			headers: { 'content-type': 'application/json' },
 			body: typeof body === 'string' ? body : JSON.stringify(body)
 		}),
+		url: new URL('https://commons.email/api/templates/issue/compose-send'),
 		locals: { session, user: session ? { id: session.userId, trust_tier: 1 } : null }
 	} as never;
 }
@@ -231,7 +232,8 @@ describe('POST /api/templates/issue/compose-send', () => {
 			sources,
 			otherAnswers: { q1: 'The trees' },
 			conditionText: 'Only with a traffic study',
-			ownWords: 'My kids learned to ride bikes there.'
+			ownWords: 'My kids learned to ride bikes there.',
+			issueUrl: 'https://commons.email/s/save-the-lot'
 		});
 	});
 

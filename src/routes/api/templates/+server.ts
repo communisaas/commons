@@ -1053,8 +1053,10 @@ export const POST: RequestHandler = async (event) => {
 
 			// What later senders write from: the ask, the evidence and the
 			// questions. Generated from the letter that just passed moderation, under
-			// the same authoring reservation. An issue without one keeps the letter
-			// flow, so every failure here is silent to the author.
+			// the same authoring reservation. Awaited, so the author lands on an
+			// issue that already has its questions and writes their own letter the
+			// way every later sender does. A failure is logged and does not fail
+			// the publish.
 			if (isPublic && FEATURES.ISSUE_SENDS) {
 				const shapeWork = (async () => {
 					try {
@@ -1071,7 +1073,7 @@ export const POST: RequestHandler = async (event) => {
 						if (!shape) return;
 						const safety = await classifySafety(issueShapeReviewText(shape));
 						if (!safety.safe) {
-							console.warn(`[deferred] Issue shape for template ${templateId} failed review`);
+							console.warn(`[issue-shape] Issue shape for template ${templateId} failed review`);
 							return;
 						}
 						await serverMutation(api.issueShapes.upsertForTemplate, {
@@ -1082,12 +1084,12 @@ export const POST: RequestHandler = async (event) => {
 						});
 					} catch (shapeError) {
 						console.error(
-							'[deferred] Issue shape generation failed:',
+							'[issue-shape] Generation failed:',
 							shapeError instanceof Error ? shapeError.message : shapeError
 						);
 					}
 				})();
-				if (platform?.context?.waitUntil) platform.context.waitUntil(shapeWork);
+				await shapeWork;
 			}
 
 			const response: StructuredApiResponse = {

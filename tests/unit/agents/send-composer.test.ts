@@ -44,6 +44,23 @@ describe('assembleSendDraft', () => {
 		expect(draft!.endsWith(ownWords)).toBe(true);
 	});
 
+	it('ends every letter with the issue link, even when the text is cut', () => {
+		const issueUrl = 'https://commons.email/s/save-the-lot';
+		const short = assembleSendDraft({ shape, sources, ownWords: '', issueUrl }, 'I oppose this.', [
+			'e1'
+		]);
+		expect(short).toBe(
+			`I oppose this.\n\nSources:\nMarket report: https://example.org/market\n\nThe issue: ${issueUrl}`
+		);
+		const long = assembleSendDraft(
+			{ shape, sources, ownWords: 'Mine.', issueUrl },
+			'x'.repeat(SEND_TEXT_LIMITS.draftChars + 500),
+			['e1']
+		);
+		expect(long!.length).toBeLessThanOrEqual(SEND_TEXT_LIMITS.draftChars);
+		expect(long!.endsWith(`Mine.\n\nThe issue: ${issueUrl}`)).toBe(true);
+	});
+
 	it('returns nothing for an empty body and ignores ids it does not know', () => {
 		expect(assembleSendDraft({ shape, sources, ownWords: '' }, '  ', ['e1'])).toBeNull();
 		expect(assembleSendDraft({ shape, sources, ownWords: '' }, 'Text.', ['e9', 4])).toBe('Text.');

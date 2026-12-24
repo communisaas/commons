@@ -156,6 +156,7 @@ export const POST: RequestHandler = async (event) => {
 			otherAnswers,
 			conditionText: selection.conditionId === OTHER_CONDITION_ID ? conditionText : null,
 			ownWords,
+			issueUrl: `${event.url.origin}/s/${body.slug}`,
 			signal: event.request.signal
 		});
 		logLLMOperation('send-compose', context, {

@@ -78,9 +78,10 @@
 	// ActionBar state
 	let personalConnectionValue = $state('');
 
-	// Issue-rooted sends: the sender's own draft replaces the author's letter as
-	// the body. `issueSelection` is what produced the draft, as ids.
-	const issueFlow = $derived(FEATURES.ISSUE_SENDS && !!data.issue && !!data.user);
+	// Issue-rooted sends: every sender, the author included, writes their own
+	// letter from the issue. A guest answers first and signs in to get a draft.
+	// `issueSelection` is what produced the draft, as ids.
+	const issueFlow = $derived(FEATURES.ISSUE_SENDS && !!data.issue);
 	let issueDraft = $state('');
 	let issueSelection = $state<SendSelection | null>(null);
 	const ISSUE_DRAFT_REQUIRED_REASON =
@@ -1305,6 +1306,8 @@
 						slug={template.slug}
 						tallies={data.issueTallies}
 						senderName={data.user?.name ?? ''}
+						signedIn={!!data.user}
+						onSignIn={() => void openTemplateModal(null)}
 						bind:draft={issueDraft}
 						bind:selection={issueSelection}
 						onReady={() => {

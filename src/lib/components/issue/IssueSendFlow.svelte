@@ -7,6 +7,7 @@
 	 * `draft` is the exact text that will be sent. `selection` is what produced
 	 * it, as ids, for the page to record once the sender confirms they sent.
 	 */
+	import { onMount } from 'svelte';
 	import {
 		OTHER_CONDITION_ID,
 		SEND_TEXT_LIMITS,
@@ -22,6 +23,8 @@
 		slug,
 		tallies = null,
 		senderName = '',
+		signedIn = true,
+		onSignIn,
 		draft = $bindable(''),
 		// Written here for the page to read through the binding.
 		// eslint-disable-next-line no-useless-assignment
@@ -33,6 +36,9 @@
 		slug: string;
 		tallies?: SendShapeTallies | null;
 		senderName?: string;
+		/** A guest can answer; a draft needs an account. */
+		signedIn?: boolean;
+		onSignIn?: () => void;
 		draft?: string;
 		selection?: SendSelection | null;
 		onReady?: () => void;
@@ -47,6 +53,65 @@
 	let ownWords = $state('');
 	let composing = $state(false);
 	let composeError = $state<string | null>(null);
+
+	// Answers survive the sign-in round trip. They stay in this browser tab's
+	// session storage and are never sent anywhere but the draft request.
+	const storageKey = $derived(`issue-send:${slug}`);
+	let restored = $state(false);
+
+	onMount(() => {
+		try {
+			const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
+			if (saved && typeof saved === 'object') {
+				const optionIdSet = new Set(
+					shape.questions.flatMap((question) => question.options.map((option) => option.id))
+				);
+				for (const question of shape.questions) {
+					const ids = Array.isArray(saved.chosen?.[question.id]) ? saved.chosen[question.id] : [];
+					chosen[question.id] = ids.filter((id: unknown) => optionIdSet.has(id as string));
+					otherOpen[question.id] = saved.otherOpen?.[question.id] === true;
+					const text = saved.otherText?.[question.id];
+					otherText[question.id] =
+						typeof text === 'string' ? text.slice(0, SEND_TEXT_LIMITS.otherAnswerChars) : '';
+				}
+				if (stanceChoices.some((choice) => choice.value === saved.stance)) stance = saved.stance;
+				if (
+					stance === 'conditional' &&
+					(saved.conditionId === OTHER_CONDITION_ID ||
+						shape.conditions.some((condition) => condition.id === saved.conditionId))
+				) {
+					conditionId = saved.conditionId;
+				}
+				if (typeof saved.conditionText === 'string') {
+					conditionText = saved.conditionText.slice(0, SEND_TEXT_LIMITS.conditionChars);
+				}
+				if (typeof saved.ownWords === 'string') {
+					ownWords = saved.ownWords.slice(0, SEND_TEXT_LIMITS.ownWordsChars);
+				}
+			}
+		} catch {
+			// Unreadable or unavailable storage: start from empty answers.
+		}
+		restored = true;
+	});
+
+	$effect(() => {
+		const snapshot = JSON.stringify({
+			chosen,
+			otherOpen,
+			otherText,
+			stance,
+			conditionId,
+			conditionText,
+			ownWords
+		});
+		if (!restored) return;
+		try {
+			sessionStorage.setItem(storageKey, snapshot);
+		} catch {
+			// Storage is a convenience; the flow works without it.
+		}
+	});
 
 	const stanceChoices: { value: SendStance; label: string }[] = [
 		{ value: 'support', label: 'I support this' },
@@ -120,6 +185,10 @@
 
 	async function compose() {
 		if (!canCompose || stance === null) return;
+		if (!signedIn) {
+			onSignIn?.();
+			return;
+		}
 		composing = true;
 		composeError = null;
 		const requested = {
@@ -154,7 +223,14 @@
 						: 'A draft could not be written right now. Try again in a moment.';
 				return;
 			}
-			const signed = senderName.trim() ? `${result.draft}\n\n${senderName.trim()}` : result.draft;
+			// The draft ends with a link to the issue. The sender's name goes above it.
+			const name = senderName.trim();
+			const linkAt = result.draft.lastIndexOf('\n\nThe issue: ');
+			const signed = !name
+				? result.draft
+				: linkAt === -1
+					? `${result.draft}\n\n${name}`
+					: `${result.draft.slice(0, linkAt)}\n\n${name}${result.draft.slice(linkAt)}`;
 			draft = signed.length <= SEND_TEXT_LIMITS.draftChars ? signed : result.draft;
 			selection = result.selection ?? requested;
 		} catch {
@@ -342,7 +418,13 @@
 				disabled={!canCompose}
 				class="bg-participation-primary-600 hover:bg-participation-primary-700 flex min-h-[44px] w-full items-center justify-center rounded-lg px-5 py-2.5 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
 			>
-				{composing ? 'Writing…' : draft ? 'Rewrite from my answers' : 'Write my draft'}
+				{composing
+					? 'Writing…'
+					: !signedIn
+						? 'Sign in to write my letter'
+						: draft
+							? 'Rewrite from my answers'
+							: 'Write my draft'}
 			</button>
 			{#if missing && !composing}
 				<p class="mt-2 text-xs text-slate-500">{missing}</p>
